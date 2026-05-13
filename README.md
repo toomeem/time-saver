@@ -1,7 +1,6 @@
-# time-saver
+# personal-chatbot (deprecated)
 ***This is a chatbot I created to help automate some of my daily tasks. I also created it to learn new technologies.***
 
-Currently, this chatbot is not publicly available. However, I will likely create a way for anybody to access it in the future.
 
 Here are some of the commands that this bot can execute:
 
