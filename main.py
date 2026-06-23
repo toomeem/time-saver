@@ -2,25 +2,26 @@
 all dates are in year/month/day
 
 """
-import cloudinary.uploader
 import concurrent.futures
 import json
-import matplotlib.pyplot as plt
-import numpy as np
 import os
-import pytz
 import random
 import re
-import requests
 import threading
 import time
-import tmdbsimple as tmdb
-from bs4 import BeautifulSoup
 from collections import Counter
 from datetime import date, datetime, timedelta
+from pprint import pprint
+
+import cloudinary.uploader
+import matplotlib.pyplot as plt
+import numpy as np
+import pytz
+import requests
+import tmdbsimple as tmdb
+from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from flask import Flask, request
-from pprint import pprint
 from scipy import stats
 from spotipy import Spotify, SpotifyOAuth
 
@@ -48,17 +49,21 @@ in_school = True
 http_request_header = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36"}
 auth_manager = SpotifyOAuth(client_id=spotify_client_id, client_secret=spotify_client_secret,
-    redirect_uri="http://www.evantoomey.com/", open_browser=True,
-    scope=["user-library-read", "playlist-modify-public", "user-read-playback-state", "user-modify-playback-state",
-           "user-read-currently-playing", "app-remote-control", "streaming", "playlist-read-private",
-           "playlist-modify-private", "user-read-playback-position"], )
+                            redirect_uri="http://www.evantoomey.com/", open_browser=True,
+                            scope=["user-library-read", "playlist-modify-public", "user-read-playback-state",
+                                   "user-modify-playback-state",
+                                   "user-read-currently-playing", "app-remote-control", "streaming",
+                                   "playlist-read-private",
+                                   "playlist-modify-private", "user-read-playback-position"], )
 spotify_client = Spotify(oauth_manager=auth_manager)
 cloudinary.config(cloud_name=cloudinary_cloud_name, api_key=cloudinary_api_key, api_secret=cloudinary_api_secret)
 gpt_header = {"Content-Type": "application/json", "Authorization": f"Bearer {openai_api_key}", }
 plot_attributes = {"weight": {"grid": "y", "title": "Weight Over Time", "x_label": "Year", "y_label": "Weight(lbs)",
-    "filename": "weight.png", "show_points": False, "show_moving_avg": True, "show_regression_line": True,
-    "window_size": 7,
-    "bulk/cut_dates": {"2023/1/29": "bulk", "2023/8/22": "bulk", "2023/6/6": "cut", "2024/3/17": "cut"}}}
+                              "filename": "weight.png", "show_points": False, "show_moving_avg": True,
+                              "show_regression_line": True,
+                              "window_size": 7,
+                              "bulk/cut_dates": {"2023/1/29": "bulk", "2023/8/22": "bulk", "2023/6/6": "cut",
+                                                 "2024/3/17": "cut"}}}
 bro_split = ["Legs", "Chest + Shoulders", "Arms", "Back + Abs"]
 ppl = ["Legs", "Pull", "Push"]
 workout_splits = {"bro_split": bro_split, "ppl": ppl}
@@ -354,14 +359,14 @@ def spotify_data_description():
     podcast_hours = float(round((podcast_hours / (60 * 1000)) / 60, 1))
     shows = get_show_frequency(podcast_data)
     message = [f"Your playlist is {track_num} songs long and it is {hours} hours long.",
-        f"It spans {release_range} years of music.",
-        f"Your playlist consisted of {artist_num} artists that represented {genre_num} different genres.",
-        f"The songs were an average of {min_sec(avg_track_len)} long.",
-        f"The longest song was {min_sec(longest)} long.", f"The shortest song was {min_sec(shortest)} long.",
-        f"There were around {cover_num} cover songs.",
-        f"""About {round((explicits["Explicit"] / track_num) * 100, 1)}% of the songs were explicit.""",
-        f"You have {len(podcast_data)} saved podcast episodes that are collectively {podcast_hours} hours long.",
-        f"Those episodes are from {len(shows.keys())} different shows."]
+               f"It spans {release_range} years of music.",
+               f"Your playlist consisted of {artist_num} artists that represented {genre_num} different genres.",
+               f"The songs were an average of {min_sec(avg_track_len)} long.",
+               f"The longest song was {min_sec(longest)} long.", f"The shortest song was {min_sec(shortest)} long.",
+               f"There were around {cover_num} cover songs.",
+               f"""About {round((explicits["Explicit"] / track_num) * 100, 1)}% of the songs were explicit.""",
+               f"You have {len(podcast_data)} saved podcast episodes that are collectively {podcast_hours} hours long.",
+               f"Those episodes are from {len(shows.keys())} different shows."]
     message_user("\n".join(message))
     update_spotify_data()
 
@@ -488,8 +493,8 @@ def send_podcast_runtime_graph():
             autopct=lambda pct: auto_pct(pct, list(show_duration_dict.values())))
     plt.savefig("podcast_runtime_graph.png")
     graph_url = \
-    cloudinary.uploader.upload("podcast_runtime_graph.png", public_id="podcast_runtime_graph", overwrite=True)[
-        "secure_url"]
+        cloudinary.uploader.upload("podcast_runtime_graph.png", public_id="podcast_runtime_graph", overwrite=True)[
+            "secure_url"]
     message_user("Here are the podcasts you listen to.", graph_url)
     delete_file("podcast_runtime_graph.png")
 
@@ -516,7 +521,7 @@ def start_workout():
         return
     day_type = workout_splits[get_current_workout_split()][get_gym_day_num()]
     workout_dict = {"exercises": {}, "start": time.time(), "end": None, "day_type": day_type,
-        "split": get_current_workout_split()}
+                    "split": get_current_workout_split()}
     with open("text_files/current_workout.json", "w") as workout_file:
         json.dump(workout_dict, workout_file, indent=2)
     add_job("start_workout")
@@ -549,7 +554,7 @@ def get_train_schedule(station_json):
     septa_headers = {"Accept": "application/json"}
     parameters = {"req1": station1, "req2": station2}
     septa_response = requests.get("https://www3.septa.org/api/NextToArrive/index.php", params=parameters,
-        headers=septa_headers).json()
+                                  headers=septa_headers).json()
     if not septa_response:
         message_user("There are no upcoming trains between those stations.")
         try:
@@ -644,13 +649,14 @@ def remove_media_from_list(args):
         media_names = [i for i in media_list[type].keys()]
         function = [{"name": "remove_media", "description": "removes a piece of media from the list of media I have",
                      "parameters": {"type": "object", "properties": {"media_name": {"type": "string",
-                         "description": "the name of the media to remove, enums are case sensitive", "enum": []}},
-                         "required": ["media_name"]}}]
+                                                                                    "description": "the name of the media to remove, enums are case sensitive",
+                                                                                    "enum": []}},
+                                    "required": ["media_name"]}}]
         function[0]["parameters"]["properties"]["media_name"]["enum"] = media_names
         context = [{"role": "user", "content": f"remove the {type} {name} from my list"}]
         json_data = {"model": gpt_model, "messages": context, "functions": function}
         response = requests.post("https://api.openai.com/v1/chat/completions", headers=gpt_header,
-            json=json_data, ).json()
+                                 json=json_data, ).json()
         response = json.loads(response["choices"][0]["message"]["function_call"]["arguments"])
         if "media_name" in response.keys():
             del media_list[type][response["media_name"]]
@@ -756,23 +762,28 @@ def get_commands():
     if log("commands"):
         return
     command_lst = ["get the current weather conditions in Philadelphia", "get a random quote",
-        "gets how much school is left for the year",
-        "searches through all the unused quotes that contain that word/phrase",
-        "sends the day of the month and the weekday", "logs your weight", "sends a graph of your weight over time",
-        "sends some data about your spotify account", "sends a graph of your top artists",
-        "sends a graph of your longest songs", "sends a graph of your top genres",
-        "sends a graph of the ratio of explicit songs in your library",
-        "sends a graph of the ratio of covers in your library",
-        "sends a graph of the decades your songs were released in", "sends a graph of the podcasts you listen to",
-        "sends a graph of the run times of the podcasts you listen to", "starts a workout",
-        "sends the next train between two stations", "sends the current time in a city of your choice",
-        "sets the day of the week you go to the gym", "toggles between the bro split and the PPL workout split",
-        "sends the current workout split", "sends the day of the week you go to the gym",
-        "adds a movie/show to the list of media to watch", "removes a movie/show from the list of media to watch",
-        "sends a list of available movies/shows", "sends a list of available streaming services",
-        "adds a streaming service to the list of services I have access to",
-        "removes a streaming service from the list of services I have access to", "sends a description of this bot",
-        "sends this"]
+                   "gets how much school is left for the year",
+                   "searches through all the unused quotes that contain that word/phrase",
+                   "sends the day of the month and the weekday", "logs your weight",
+                   "sends a graph of your weight over time",
+                   "sends some data about your spotify account", "sends a graph of your top artists",
+                   "sends a graph of your longest songs", "sends a graph of your top genres",
+                   "sends a graph of the ratio of explicit songs in your library",
+                   "sends a graph of the ratio of covers in your library",
+                   "sends a graph of the decades your songs were released in",
+                   "sends a graph of the podcasts you listen to",
+                   "sends a graph of the run times of the podcasts you listen to", "starts a workout",
+                   "sends the next train between two stations", "sends the current time in a city of your choice",
+                   "sets the day of the week you go to the gym",
+                   "toggles between the bro split and the PPL workout split",
+                   "sends the current workout split", "sends the day of the week you go to the gym",
+                   "adds a movie/show to the list of media to watch",
+                   "removes a movie/show from the list of media to watch",
+                   "sends a list of available movies/shows", "sends a list of available streaming services",
+                   "adds a streaming service to the list of services I have access to",
+                   "removes a streaming service from the list of services I have access to",
+                   "sends a description of this bot",
+                   "sends this"]
     message = "\n".join(command_lst)
     message += "\nI also have a few other surprises ;)"
     message_user(message)
@@ -810,7 +821,7 @@ def bus_eta(buses, start_stop_id, end_stop_id, direction="Eastbound"):
             print("bus delay too long")
             continue
         stop_times = requests.get(f"https://www3.septa.org/api/v2/trip-update/?trip_id={bus['trip_id']}",
-            headers=septa_headers).json()["stop_times"]
+                                  headers=septa_headers).json()["stop_times"]
         start_stop_json = [i for i in stop_times if i["stop_id"] == start_stop_id]
         if not start_stop_json:
             print("no start stop")
@@ -843,8 +854,9 @@ def determine_streaming_service(service):
     function = [{"name": "add_streaming_service",
                  "description": "adds a streaming service to the list of services I have access to",
                  "parameters": {"type": "object", "properties": {"service_name": {"type": "string",
-                     "description": "the name of the streaming service to add, enums are case sensitive", "enum": []}},
-                     "required": ["service_name"]}}]
+                                                                                  "description": "the name of the streaming service to add, enums are case sensitive",
+                                                                                  "enum": []}},
+                                "required": ["service_name"]}}]
     function[0]["parameters"]["properties"]["service_name"]["enum"] = service_names
     context = [{"role": "user", "content": f"add the streaming service {service} to my list"}]
     json_data = {"model": gpt_model, "messages": context, "functions": function}
@@ -864,8 +876,9 @@ def determine_addon(service, addon):
     addon_names = [i for i in addon_list.keys()]
     function = [{"name": "select_addon", "description": "selects an addon for the streaming service",
                  "parameters": {"type": "object", "properties": {"addon": {"type": "string",
-                     "description": "the name of the addon to add, ENUMS ARE CASE SENSITIVE", "enum": []}},
-                     "required": ["addon"]}}]
+                                                                           "description": "the name of the addon to add, ENUMS ARE CASE SENSITIVE",
+                                                                           "enum": []}},
+                                "required": ["addon"]}}]
     function[0]["parameters"]["properties"]["addon"]["enum"] = sorted(addon_names)
     context = [{"role": "user", "content": f"add the streaming service {addon} to my list"}]
     json_data = {"model": gpt_model, "messages": context, "functions": function}
@@ -925,7 +938,7 @@ def get_available_media(args, get_all=False):
     if "genre" in args.keys():
         genre = args["genre"]
         media_dict = {k: v for k, v in media_dict.items() if
-            ("genres" in v.keys()) and (genre in [i.lower() for i in v["genres"]])}
+                      ("genres" in v.keys()) and (genre in [i.lower() for i in v["genres"]])}
     if "runtime" in args.keys():
         runtime = args["runtime"]
         media_dict = {k: v for k, v in media_dict.items() if "runtime" in v.keys() and v["runtime"] <= runtime}
@@ -1018,7 +1031,7 @@ def add_media_data(media_type, media_name):
         return  # todo: find an alternative way to get movie data
     url = "https://streaming-availability.p.rapidapi.com/shows/search/title"
     headers = {"X-RapidAPI-Key": streaming_availability_api_key,
-        "X-RapidAPI-Host": "streaming-availability.p.rapidapi.com", }
+               "X-RapidAPI-Host": "streaming-availability.p.rapidapi.com", }
     querystring = {"title": media_name, "country": "us", "show_type": "all", "output_language": "en", }
     response = requests.get(url, headers=headers, params=querystring)
     if response.status_code == 429:
@@ -1570,7 +1583,7 @@ def log_set(exercise_num, first=False):
     if not workout_dict:
         day_type = workout_splits[get_current_workout_split()][get_gym_day_num()]
         workout_dict = {"exercises": {}, "start": time.time(), "end": None, "day_type": day_type,
-            "split": get_current_workout_split()}
+                        "split": get_current_workout_split()}
         first = True
     if first:
         workout_dict["exercises"][name] = {"sets": 1, "reps": [reps], "weight": [weight]}
@@ -1828,7 +1841,7 @@ def get_weather(data="full"):
         elif data == "vis":
             return vis
         weather_data = {"conditions": weather_conditions, "temp": temp, "humidity": humidity, "wind_speed": wind_speed,
-            "dewpoint": dewpoint, "vis": vis}
+                        "dewpoint": dewpoint, "vis": vis}
         return weather_data
     except:
         error_report("get_weather")
@@ -2070,7 +2083,7 @@ def format_track(song, track_num):
         if i["name"] == "Andr\u00e9 Benjamin":
             i["name"] = "Andr\u00e9 3000"
         elif i["name"] in ["King Geedorah", "MF Doom", "Viktor Vaughn", "Zev Love X", "Doom", "DOOM", "Metal Fingers",
-            "KMD", "JJ DOOM", "Danger Doom", "Madvillain", ]:
+                           "KMD", "JJ DOOM", "Danger Doom", "Madvillain", ]:
             i["name"] = "MF DOOM"
         elif i["name"] == "Passengers":
             i["name"] = "U2"
@@ -2164,7 +2177,7 @@ def get_all_songs(sp):
         requests_per_thread = requests_per_thread_func(thread_count, playlist_len, max_request)
         with concurrent.futures.ThreadPoolExecutor(max_workers=thread_count) as executor:
             futures = [executor.submit(get_song_data, sp, thread_num, requests_per_thread, max_request, playlist_len)
-                for thread_num in range(len(requests_per_thread))]
+                       for thread_num in range(len(requests_per_thread))]
             results = [futures.result() for futures in concurrent.futures.as_completed(futures)]
         for i in results:
             data_list.extend(i)
