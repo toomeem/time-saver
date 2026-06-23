@@ -3,9 +3,9 @@ import threading
 import time
 
 from main import (add_media_data, clean, clear_file, end_workout,
-    get_day_exercises, get_missing_media_data, get_quote,
-    get_response, is_first_set, log, log_set, message_user,
-    morning_message, remove_job, rn, set_in_conversation)
+                  get_day_exercises, get_missing_media_data, get_quote,
+                  get_response, is_first_set, log, log_set, message_user,
+                  morning_message, remove_job, rn, set_in_conversation, update_spotify_data)
 
 bro_split = ["Legs", "Chest + Shoulders", "Arms", "Back + Abs"]
 ppl = ["Legs", "Pull", "Push"]
@@ -14,7 +14,7 @@ all_exercises = list(json.load(open("text_files/exercises.json", "r")))
 
 def event_loop_start():
     threading.Thread(target=clean).start()
-    set_in_conversation(False)
+    # set_in_conversation(False)
 
 def workout_loop():
     break_duration_seconds = 60 * 2
@@ -52,8 +52,9 @@ def check_for_jobs():
     return jobs
 
 def event_loop():
-    threading.Thread(target=event_loop_start).start()
-    while True:
+    # threading.Thread(target=event_loop_start).start()
+    update_spotify_data()
+    while False:
         jobs = check_for_jobs()
         for job in jobs:
             match job["name"]:
@@ -88,5 +89,6 @@ def event_loop():
             time.sleep(55)
         time.sleep(10)
 
-print("\nRunning...")
-event_loop()
+if __name__ == "__main__":
+    print("\nRunning...")
+    event_loop()

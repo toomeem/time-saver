@@ -825,5 +825,20 @@
     "timestamp": 1749686414.9,
     "name": "get_song_data",
     "reason": null
+  },
+  {
+    "timestamp": 1772690626.8,
+    "name": "get_all_songs",
+    "reason": null
+  },
+  {
+    "timestamp": 1772753837.2,
+    "name": "get_all_songs",
+    "reason": null
+  },
+  {
+    "timestamp": 1772753957.4,
+    "name": "get_all_songs",
+    "reason": null
   }
 ]

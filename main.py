@@ -2,26 +2,25 @@
 all dates are in year/month/day
 
 """
+import cloudinary.uploader
 import concurrent.futures
 import json
-import os
-import random
-import re
-import threading
-import time
-from collections import Counter
-from datetime import date, datetime, timedelta
-from pprint import pprint
-
-import cloudinary.uploader
 import matplotlib.pyplot as plt
 import numpy as np
+import os
 import pytz
+import random
+import re
 import requests
+import threading
+import time
 import tmdbsimple as tmdb
 from bs4 import BeautifulSoup
+from collections import Counter
+from datetime import date, datetime, timedelta
 from dotenv import load_dotenv
 from flask import Flask, request
+from pprint import pprint
 from scipy import stats
 from spotipy import Spotify, SpotifyOAuth
 
@@ -47,53 +46,32 @@ first_day_of_school = "2023/09/26"
 last_day_of_school = "2028/06/15"
 in_school = True
 http_request_header = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36"
-}
-auth_manager = SpotifyOAuth(
-    client_id=spotify_client_id,
-    client_secret=spotify_client_secret,
-    redirect_uri="http://www.evantoomey.com/",
-    open_browser=True,
-    scope=["user-library-read","playlist-modify-public", "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "app-remote-control", "streaming", "playlist-read-private", "playlist-modify-private", "user-read-playback-position"],
-)
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36"}
+auth_manager = SpotifyOAuth(client_id=spotify_client_id, client_secret=spotify_client_secret,
+    redirect_uri="http://www.evantoomey.com/", open_browser=True,
+    scope=["user-library-read", "playlist-modify-public", "user-read-playback-state", "user-modify-playback-state",
+           "user-read-currently-playing", "app-remote-control", "streaming", "playlist-read-private",
+           "playlist-modify-private", "user-read-playback-position"], )
 spotify_client = Spotify(oauth_manager=auth_manager)
-cloudinary.config(
-    cloud_name=cloudinary_cloud_name,
-    api_key=cloudinary_api_key,
-    api_secret=cloudinary_api_secret
-)
-gpt_header = {
-    "Content-Type": "application/json",
-    "Authorization": f"Bearer {openai_api_key}",
-}
-plot_attributes = {
-    "weight": {
-        "grid": "y",
-        "title":"Weight Over Time",
-        "x_label": "Year",
-        "y_label": "Weight(lbs)",
-        "filename": "weight.png",
-        "show_points": False,
-        "show_moving_avg": True,
-        "show_regression_line": True,
-        "window_size": 7,
-        "bulk/cut_dates": {
-            "2023/1/29": "bulk", "2023/8/22": "bulk",
-            "2023/6/6": "cut", "2024/3/17": "cut"
-        }
-    }
-}
+cloudinary.config(cloud_name=cloudinary_cloud_name, api_key=cloudinary_api_key, api_secret=cloudinary_api_secret)
+gpt_header = {"Content-Type": "application/json", "Authorization": f"Bearer {openai_api_key}", }
+plot_attributes = {"weight": {"grid": "y", "title": "Weight Over Time", "x_label": "Year", "y_label": "Weight(lbs)",
+    "filename": "weight.png", "show_points": False, "show_moving_avg": True, "show_regression_line": True,
+    "window_size": 7,
+    "bulk/cut_dates": {"2023/1/29": "bulk", "2023/8/22": "bulk", "2023/6/6": "cut", "2024/3/17": "cut"}}}
 bro_split = ["Legs", "Chest + Shoulders", "Arms", "Back + Abs"]
 ppl = ["Legs", "Pull", "Push"]
 workout_splits = {"bro_split": bro_split, "ppl": ppl}
 exercise_list = list(json.load(open("text_files/exercises.json")))
 conversation = []
 
+
 def set_webhook_url(url=ngrok_url):
     api_url = f"https://api.telegram.org/bot{telegram_api_key}/"
     method = "setWebhook"
-    response = requests.get(api_url+method, params={"url": url})
+    response = requests.get(api_url + method, params={"url": url})
     pprint(response.json())
+
 
 def message_user(body, media_url=None):
     if not body:
@@ -102,20 +80,16 @@ def message_user(body, media_url=None):
         log(body, "script", bool(media_url), False)
         api_url = f"https://api.telegram.org/bot{telegram_api_key}/"
         method = "sendMessage"
-        requests.get(
-            api_url+method, params={"chat_id": telegram_chat_id, "text":body}
-        )
+        requests.get(api_url + method, params={"chat_id": telegram_chat_id, "text": body})
         if media_url:
             method = "sendPhoto"
             time.sleep(.2)
-            requests.get(
-                api_url+method, params={"chat_id": telegram_chat_id, "photo":media_url}
-            )
+            requests.get(api_url + method, params={"chat_id": telegram_chat_id, "photo": media_url})
     except:
         error_report("message_user")
 
 
-@app.route("/", methods=["GET","POST"])
+@app.route("/", methods=["GET", "POST"])
 def hook():
     if request.json is None:
         return "200"
@@ -228,6 +202,7 @@ def hook():
             message_user("That command does not exist.\nTo see a list of all commands, text \"commands\".")
     return "200"
 
+
 def kill():
     try:
         add_job("kill")
@@ -235,30 +210,23 @@ def kill():
     finally:
         os.abort()
 
+
 def rn(target="%H:%M"):
     now = datetime.now(tz)
     if target == "date":
         return now
     return now.strftime(target)
 
-def log(message,sender="",contains_image=False,is_command=True):
+
+def log(message, sender="", contains_image=False, is_command=True):
     if is_command:
         return log_command(message)
     with open("text_files/conversation_log.json") as message_file:
         message_log = list(json.load(message_file))
-    message_log.append({
-            "message": message,
-            "sender": sender,
-            "sent_at": str(time.time()),
-            "image": contains_image,
-        })
+    message_log.append({"message": message, "sender": sender, "sent_at": str(time.time()), "image": contains_image, })
     clear_file("text_files/conversation_log.json")
     with open("text_files/conversation_log.json", "w") as message_file:
-        json.dump(
-            message_log,
-            message_file,
-            indent=2,
-        )
+        json.dump(message_log, message_file, indent=2, )
     global conversation
     if sender == "script":
         conversation.append({"role": "assistant", "content": message})
@@ -266,6 +234,7 @@ def log(message,sender="",contains_image=False,is_command=True):
         conversation.append({"role": sender, "content": message})
     if len(conversation) > 5:
         conversation = conversation[-5:]
+
 
 def log_command(name):
     commands_to_not_log = ["format_track", "format_song_name", "format_artist"]
@@ -275,6 +244,7 @@ def log_command(name):
             command_file.write(f"{command_timestamp}:{name}\n")
     cancels = get_cancels()
     return name in list(cancels)
+
 
 def days_until(target, start=None, return_days=False):
     if log("days_until"):
@@ -292,24 +262,27 @@ def days_until(target, start=None, return_days=False):
         return int(difference.days)
     return difference
 
+
 def school():
     if log("school"):
         return
     try:
         left = days_until(first_day_of_school, return_days=True)
         total = days_until(first_day_of_school, last_day_of_school, return_days=True)
-        message = f"School completed - {round((1-(left/total))*100, 1)}%\n"
+        message = f"School completed - {round((1 - (left / total)) * 100, 1)}%\n"
         message += f"School ends in {left} days"
         message_user(message)
     except:
         error_report("school")
         message_user("Error")
 
+
 def scan(args):
     if log("scan"):
         return
     keyword = args
     message_user(get_quote(keyword))
+
 
 def today():
     if log("today"):
@@ -325,6 +298,7 @@ def today():
     message += f"Today's word of the day is '{todays_word.capitalize()}'"
     message_user(message)
 
+
 def log_weight(pounds, day_offset=0):
     if log("log_weight"):
         return
@@ -332,6 +306,7 @@ def log_weight(pounds, day_offset=0):
     with open("text_files/weight.txt", "a") as weight_file:
         weight_file.write(f"""{now.strftime("%Y/%m/%d")}:{pounds}\n""")
     message_user("Weight logged")
+
 
 def send_weight_graph(plot_attributes):
     if log("send_weight_graph"):
@@ -344,23 +319,22 @@ def send_weight_graph(plot_attributes):
     x = [int(i[0]) for i in data]
     y = [float(i[1]) for i in data]
     create_graph(x, y, "weight", plot_attributes)
-    graph_url = cloudinary.uploader.upload(
-        "weight.png",
-        public_id="weight_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("weight.png", public_id="weight_graph", overwrite=True)["secure_url"]
     message_user("Here is your weight graph", graph_url)
     delete_file("weight.png")
 
+
 def update_spotify_data():
     global spotify_client
-    if log("update_spotify_data"):
-        return
+    # if log("update_spotify_data"):
+    #     return
     # threading.Thread(target=get_genres, args=(spotify_client,)).start()
     # threading.Thread(target=podcasts, args=(spotify_client,)).start()
-    get_genres(spotify_client) #todo: try to make this multithreaded
-    podcasts(spotify_client)
+    # get_genres(spotify_client) #todo: try to make this multithreaded
+    # podcasts(spotify_client)
     get_all_songs(spotify_client)
     clear_suggestions_playlist(spotify_client, suggestion_playlist_id)
+
 
 def spotify_data_description():
     if log("spotify_data_description"):
@@ -370,29 +344,27 @@ def spotify_data_description():
     _, artist_num = get_artist_info(data)
     _, avg_track_len, longest, shortest = duration_graph_organization(data, 20)
     all_durations = sum([i["duration_ms"] for i in data])
-    hours = float(round((all_durations/(60*1000))/60, 1))
+    hours = float(round((all_durations / (60 * 1000)) / 60, 1))
     explicits = get_explicits(data)
     genre_num = genre_data_organization(genre_num_only=True)
     cover_num = covers(data)
     release_range = release_date_data(data, True)
     podcast_data = get_podcast_data()
     podcast_hours = get_podcast_duration(podcast_data)
-    podcast_hours = float(round((podcast_hours/(60*1000))/60, 1))
+    podcast_hours = float(round((podcast_hours / (60 * 1000)) / 60, 1))
     shows = get_show_frequency(podcast_data)
-    message = [
-        f"Your playlist is {track_num} songs long and it is {hours} hours long.",
+    message = [f"Your playlist is {track_num} songs long and it is {hours} hours long.",
         f"It spans {release_range} years of music.",
         f"Your playlist consisted of {artist_num} artists that represented {genre_num} different genres.",
         f"The songs were an average of {min_sec(avg_track_len)} long.",
-        f"The longest song was {min_sec(longest)} long.",
-        f"The shortest song was {min_sec(shortest)} long.",
+        f"The longest song was {min_sec(longest)} long.", f"The shortest song was {min_sec(shortest)} long.",
         f"There were around {cover_num} cover songs.",
-        f"""About {round((explicits["Explicit"]/track_num)*100, 1)}% of the songs were explicit.""",
+        f"""About {round((explicits["Explicit"] / track_num) * 100, 1)}% of the songs were explicit.""",
         f"You have {len(podcast_data)} saved podcast episodes that are collectively {podcast_hours} hours long.",
-        f"Those episodes are from {len(shows.keys())} different shows."
-        ]
+        f"Those episodes are from {len(shows.keys())} different shows."]
     message_user("\n".join(message))
     update_spotify_data()
+
 
 def send_artist_graph():
     if log("send_artist_graph"):
@@ -406,12 +378,10 @@ def send_artist_graph():
     plt.xlabel("Number of Liked Songs")
     plt.barh(popular_artists[::-1], artist_uses[::-1])
     plt.savefig("artist_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "artist_graph.png",
-        public_id="artist_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("artist_graph.png", public_id="artist_graph", overwrite=True)["secure_url"]
     message_user("Here are your top artists.", graph_url)
     delete_file("artist_graph.png")
+
 
 def send_song_duration_graph():
     if log("send_song_duration_graph"):
@@ -419,19 +389,18 @@ def send_song_duration_graph():
     data = read_spotify_data()
     durations, *_ = duration_graph_organization(data, 20)
     duration_names = [list(i.values())[0] for i in durations][::-1]
-    duration_values = [list(i.keys())[0]/(60*1000) for i in durations][::-1]
+    duration_values = [list(i.keys())[0] / (60 * 1000) for i in durations][::-1]
     plt.figure(figsize=(10, 10), dpi=dpi, layout="tight")
     plt.yticks(fontsize=8)
     plt.title("Longest Songs")
     plt.xlabel("Song Duration (minutes)")
     plt.barh(duration_names, duration_values)
     plt.savefig("song_duration_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "song_duration_graph.png",
-        public_id="song_duration_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("song_duration_graph.png", public_id="song_duration_graph", overwrite=True)[
+        "secure_url"]
     message_user("Here are your longest songs.", graph_url)
     delete_file("song_duration_graph.png")
+
 
 def send_genre_graph():
     if log("send_genre_graph"):
@@ -443,12 +412,10 @@ def send_genre_graph():
     plt.xlabel("Number of Liked Genres")
     plt.barh(popular_genres[::-1], genres_uses[::-1])
     plt.savefig("genre_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "genre_graph.png",
-        public_id="genre_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("genre_graph.png", public_id="genre_graph", overwrite=True)["secure_url"]
     message_user("Here are your top genres.", graph_url)
     delete_file("genre_graph.png")
+
 
 def send_explicit_graph():
     if log("send_explicit_graph"):
@@ -458,14 +425,13 @@ def send_explicit_graph():
     plt.figure(figsize=(10, 10), dpi=dpi)
     plt.title("Number of Explicit Songs(Approximate)", pad=40)
     plt.pie(x=explicits.values(), labels=list(explicits.keys()), radius=1.3,
-                    autopct=lambda pct: auto_pct(pct, list(explicits.values())),)
+            autopct=lambda pct: auto_pct(pct, list(explicits.values())), )
     plt.savefig("explicit_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "explicit_graph.png",
-        public_id="explicit_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("explicit_graph.png", public_id="explicit_graph", overwrite=True)[
+        "secure_url"]
     message_user("Here is the ratio of explicit songs in your library.", graph_url)
     delete_file("explicit_graph.png")
+
 
 def send_covers_graph():
     if log("send_covers_graph"):
@@ -474,15 +440,13 @@ def send_covers_graph():
     cover_num = covers(data)
     plt.figure(figsize=(10, 10), dpi=dpi, layout="tight")
     plt.title("Number of Covers (Approximate)")
-    plt.pie(x=[len(data)-cover_num, cover_num], labels=["Original Songs", "Covers"], pctdistance=.85,
-                    autopct=lambda pct: auto_pct(pct, [len(data)-cover_num, cover_num]))
+    plt.pie(x=[len(data) - cover_num, cover_num], labels=["Original Songs", "Covers"], pctdistance=.85,
+            autopct=lambda pct: auto_pct(pct, [len(data) - cover_num, cover_num]))
     plt.savefig("covers_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "covers_graph.png",
-        public_id="covers_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("covers_graph.png", public_id="covers_graph", overwrite=True)["secure_url"]
     message_user("Here is the ratio of covers in your library.", graph_url)
     delete_file("covers_graph.png")
+
 
 def send_decade_graph():
     if log("send_decade_graph"):
@@ -491,15 +455,13 @@ def send_decade_graph():
     release_decades, release_nums, _ = release_date_data(data)
     plt.figure(figsize=(10, 10), dpi=dpi)
     plt.title("Songs from Each Decade", pad=40, fontdict={'fontsize': 20})
-    plt.pie(x=release_nums, labels=release_decades, autopct=lambda pct: auto_pct(pct, release_nums),
-                    pctdistance=.85, labeldistance=1.05)
+    plt.pie(x=release_nums, labels=release_decades, autopct=lambda pct: auto_pct(pct, release_nums), pctdistance=.85,
+            labeldistance=1.05)
     plt.savefig("decade_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "decade_graph.png",
-        public_id="decade_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("decade_graph.png", public_id="decade_graph", overwrite=True)["secure_url"]
     message_user("Here are the decades your songs were released in.", graph_url)
     delete_file("decade_graph.png")
+
 
 def send_episode_graph():
     if log("send_episode_graph"):
@@ -508,15 +470,12 @@ def send_episode_graph():
     shows = get_show_frequency(podcast_data)
     plt.figure(figsize=(10, 10), dpi=dpi)
     plt.title(f"Number of Episodes (total {sum(shows.values())})")
-    plt.pie(x=shows.values(), labels=list(shows.keys()),
-                    autopct=lambda pct: auto_pct(pct, list(shows.values())))
+    plt.pie(x=shows.values(), labels=list(shows.keys()), autopct=lambda pct: auto_pct(pct, list(shows.values())))
     plt.savefig("episode_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "episode_graph.png",
-        public_id="episode_graph",
-        overwrite=True)["secure_url"]
+    graph_url = cloudinary.uploader.upload("episode_graph.png", public_id="episode_graph", overwrite=True)["secure_url"]
     message_user("Here are the podcasts you listen to.", graph_url)
     delete_file("episode_graph.png")
+
 
 def send_podcast_runtime_graph():
     if log("send_podcast_runtime_graph"):
@@ -526,14 +485,14 @@ def send_podcast_runtime_graph():
     plt.figure(figsize=(10, 10), dpi=dpi)
     plt.title("Runtime (minutes)")
     plt.pie(x=show_duration_dict.values(), labels=list(show_duration_dict.keys()),
-                    autopct=lambda pct: auto_pct(pct, list(show_duration_dict.values())))
+            autopct=lambda pct: auto_pct(pct, list(show_duration_dict.values())))
     plt.savefig("podcast_runtime_graph.png")
-    graph_url = cloudinary.uploader.upload(
-        "podcast_runtime_graph.png",
-        public_id="podcast_runtime_graph",
-        overwrite=True)["secure_url"]
+    graph_url = \
+    cloudinary.uploader.upload("podcast_runtime_graph.png", public_id="podcast_runtime_graph", overwrite=True)[
+        "secure_url"]
     message_user("Here are the podcasts you listen to.", graph_url)
     delete_file("podcast_runtime_graph.png")
+
 
 def play_suggestions():
     if log("play_suggestions"):
@@ -543,10 +502,7 @@ def play_suggestions():
         user = spotify_client.current_playback()
         spotify_client.shuffle(state=False)
         device_id = user["device"]["id"]
-        spotify_client.start_playback(
-            device_id=device_id,
-            context_uri=f"spotify:playlist:{suggestion_playlist_id}",
-        )
+        spotify_client.start_playback(device_id=device_id, context_uri=f"spotify:playlist:{suggestion_playlist_id}", )
     except Exception as e:
         if "No active device found" in str(e):
             message_user("No active device found.")
@@ -554,17 +510,17 @@ def play_suggestions():
             message_user("Error")
             error_report("play_suggestions")
 
+
 def start_workout():
     if log("start_workout"):
         return
     day_type = workout_splits[get_current_workout_split()][get_gym_day_num()]
-    workout_dict = {
-        "exercises": {}, "start": time.time(), "end": None,"day_type": day_type,
-        "split": get_current_workout_split()
-    }
+    workout_dict = {"exercises": {}, "start": time.time(), "end": None, "day_type": day_type,
+        "split": get_current_workout_split()}
     with open("text_files/current_workout.json", "w") as workout_file:
         json.dump(workout_dict, workout_file, indent=2)
     add_job("start_workout")
+
 
 def get_train_schedule(station_json):
     if log("get_train_schedule"):
@@ -592,14 +548,14 @@ def get_train_schedule(station_json):
     station2 = stations[1].replace("Market East", "Jefferson")
     septa_headers = {"Accept": "application/json"}
     parameters = {"req1": station1, "req2": station2}
-    septa_response = requests.get(
-        "https://www3.septa.org/api/NextToArrive/index.php",
-        params=parameters, headers=septa_headers).json()
+    septa_response = requests.get("https://www3.septa.org/api/NextToArrive/index.php", params=parameters,
+        headers=septa_headers).json()
     if not septa_response:
         message_user("There are no upcoming trains between those stations.")
         try:
             price = get_train_price(station1, station2, septa_response[0])
-            message_user(f"A ride between those stations will cost about ${'{:.2f}'.format(price)} depending on the time of day.")
+            message_user(
+                f"A ride between those stations will cost about ${'{:.2f}'.format(price)} depending on the time of day.")
             return
         except:
             return
@@ -620,6 +576,7 @@ def get_train_schedule(station_json):
         message += f"""\nIt will cost ${"{:.2f}".format(price)}."""
     message_user(message)
 
+
 def user_set_gym_day(args):
     if log("user_set_gym_day"):
         return
@@ -633,10 +590,12 @@ def user_set_gym_day(args):
     message_user(f"Your gym day has been set to {day}")
     set_gym_day(day_num)
 
+
 def respond_with_current_workout_split():
     if log("respond_with_current_workout_split"):
         return
     message_user(f"Current workout split is {get_current_workout_split()}")
+
 
 def toggle_workout_split():
     if log("toggle_workout_split"):
@@ -649,11 +608,13 @@ def toggle_workout_split():
         set_workout_split("bro_split")
         message_user("Workout split set to Bro Split")
 
+
 def respond_with_gym_day():
     if log("respond_with_gym_day"):
         return
     day = workout_splits[get_current_workout_split()][get_gym_day_num()]
     message_user(f"Current gym day: {day}")
+
 
 def add_media_to_list(args):
     if log("add_media_to_list"):
@@ -668,8 +629,9 @@ def add_media_to_list(args):
     add_job("get_media_data")
     message_user(f"Added {name} to the list of {type}s.")
 
+
 def remove_media_from_list(args):
-    return #todo: fix this
+    return  # todo: fix this
     if log("remove_media_from_list"):
         return
     type = args["media_type"]
@@ -680,34 +642,15 @@ def remove_media_from_list(args):
         del media_list[type][name]
     else:
         media_names = [i for i in media_list[type].keys()]
-        function = [
-                {"name": "remove_media",
-                    "description": "removes a piece of media from the list of media I have",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "media_name": {
-                                "type": "string",
-                                "description": "the name of the media to remove, enums are case sensitive",
-                                "enum": []
-                            }
-                        },
-                        "required": [
-                            "media_name"
-                        ]
-                }
-            }
-        ]
+        function = [{"name": "remove_media", "description": "removes a piece of media from the list of media I have",
+                     "parameters": {"type": "object", "properties": {"media_name": {"type": "string",
+                         "description": "the name of the media to remove, enums are case sensitive", "enum": []}},
+                         "required": ["media_name"]}}]
         function[0]["parameters"]["properties"]["media_name"]["enum"] = media_names
-        context = [
-            {"role": "user", "content": f"remove the {type} {name} from my list"}
-        ]
+        context = [{"role": "user", "content": f"remove the {type} {name} from my list"}]
         json_data = {"model": gpt_model, "messages": context, "functions": function}
-        response = requests.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers=gpt_header,
-            json=json_data,
-        ).json()
+        response = requests.post("https://api.openai.com/v1/chat/completions", headers=gpt_header,
+            json=json_data, ).json()
         response = json.loads(response["choices"][0]["message"]["function_call"]["arguments"])
         if "media_name" in response.keys():
             del media_list[type][response["media_name"]]
@@ -717,6 +660,7 @@ def remove_media_from_list(args):
     with open("text_files/media_data.json", "w") as f:
         json.dump(media_list, f, indent=2)
     message_user(f"Removed {name} from the list of {type}s.")
+
 
 def get_media_list(args):
     if log("get_media_list"):
@@ -730,6 +674,7 @@ def get_media_list(args):
     for media in media_list:
         message += f"{media}\n"
     message_user(message)
+
 
 def get_media_suggestions(args):
     if log("get_media_suggestions"):
@@ -746,6 +691,7 @@ def get_media_suggestions(args):
         message += f"{media} - {', '.join(services)}\n"
     message_user(message)
 
+
 def user_get_streaming_services():
     if log("user_get_streaming_services"):
         return
@@ -760,6 +706,7 @@ def user_get_streaming_services():
             message += f"""    {service_data[service]["name"]}\n"""
     message_user(message)
 
+
 def user_add_streaming_service(args):
     if log("user_add_streaming_service"):
         return
@@ -770,11 +717,7 @@ def user_add_streaming_service(args):
     with open("text_files/streaming_services.json") as f:
         service_data = json.load(f)
     try:
-        service_data[service]["my_plan"] = {
-            "type": "subscription",
-            "addon": addon,
-            "addon_name": None
-        }
+        service_data[service]["my_plan"] = {"type": "subscription", "addon": addon, "addon_name": None}
         if addon:
             service_data[service]["my_plan"]["addon_name"] = service_data[service]["addons"][addon]["displayName"]
         with open("text_files/streaming_services.json", "w") as f:
@@ -783,20 +726,18 @@ def user_add_streaming_service(args):
     except:
         message_user("Error\nPlease try again.")
 
+
 def user_remove_streaming_service(args):
     if log("user_remove_streaming_service"):
         return
     service = determine_streaming_service(args["service_name"])
     with open("text_files/streaming_services.json") as f:
         service_data = json.load(f)
-    service_data[service]["my_plan"] = {
-        "type": None,
-        "addon": None,
-        "addon_name": None
-    }
+    service_data[service]["my_plan"] = {"type": None, "addon": None, "addon_name": None}
     with open("text_files/streaming_services.json", "w") as f:
         json.dump(service_data, f, indent=2)
     message_user(f"""{service_data[service]["name"]} removed from your list.""")
+
 
 def desc():
     if log("desc"):
@@ -810,65 +751,48 @@ def desc():
     """
     message_user(message)
 
+
 def get_commands():
     if log("commands"):
         return
-    command_lst = [
-        "get the current weather conditions in Philadelphia"
-        , "get a random quote"
-        , "gets how much school is left for the year"
-        , "searches through all the unused quotes that contain that word/phrase"
-        , "sends the day of the month and the weekday"
-        , "logs your weight"
-        , "sends a graph of your weight over time"
-        , "sends some data about your spotify account"
-        , "sends a graph of your top artists"
-        , "sends a graph of your longest songs"
-        , "sends a graph of your top genres"
-        , "sends a graph of the ratio of explicit songs in your library"
-        , "sends a graph of the ratio of covers in your library"
-        , "sends a graph of the decades your songs were released in"
-        , "sends a graph of the podcasts you listen to"
-        , "sends a graph of the run times of the podcasts you listen to"
-        , "starts a workout"
-        , "sends the next train between two stations"
-        , "sends the current time in a city of your choice"
-        , "sets the day of the week you go to the gym"
-        , "toggles between the bro split and the PPL workout split"
-        , "sends the current workout split"
-        , "sends the day of the week you go to the gym"
-        , "adds a movie/show to the list of media to watch"
-        , "removes a movie/show from the list of media to watch"
-        , "sends a list of available movies/shows"
-        , "sends a list of available streaming services"
-        , "adds a streaming service to the list of services I have access to"
-        , "removes a streaming service from the list of services I have access to"
-        , "sends a description of this bot"
-        , "sends this"]
+    command_lst = ["get the current weather conditions in Philadelphia", "get a random quote",
+        "gets how much school is left for the year",
+        "searches through all the unused quotes that contain that word/phrase",
+        "sends the day of the month and the weekday", "logs your weight", "sends a graph of your weight over time",
+        "sends some data about your spotify account", "sends a graph of your top artists",
+        "sends a graph of your longest songs", "sends a graph of your top genres",
+        "sends a graph of the ratio of explicit songs in your library",
+        "sends a graph of the ratio of covers in your library",
+        "sends a graph of the decades your songs were released in", "sends a graph of the podcasts you listen to",
+        "sends a graph of the run times of the podcasts you listen to", "starts a workout",
+        "sends the next train between two stations", "sends the current time in a city of your choice",
+        "sets the day of the week you go to the gym", "toggles between the bro split and the PPL workout split",
+        "sends the current workout split", "sends the day of the week you go to the gym",
+        "adds a movie/show to the list of media to watch", "removes a movie/show from the list of media to watch",
+        "sends a list of available movies/shows", "sends a list of available streaming services",
+        "adds a streaming service to the list of services I have access to",
+        "removes a streaming service from the list of services I have access to", "sends a description of this bot",
+        "sends this"]
     message = "\n".join(command_lst)
     message += "\nI also have a few other surprises ;)"
     message_user(message)
+
 
 # end of commands, start of helper functions
 
 def get_fastest_route_to_work():
     septa_headers = {"Accept": "application/json"}
-    septa_response = requests.get(
-        "https://www3.septa.org/api/v2/trips/?route_id=31,38,T1", headers=septa_headers
-    )
+    septa_response = requests.get("https://www3.septa.org/api/v2/trips/?route_id=31,38,T1", headers=septa_headers)
     try:
         septa_response = septa_response.json()
     except:
         error_report("get_fastest_route_to_work")
         return None
 
-    bus_38_eta, bus_31_json = bus_eta(
-        [i for i in septa_response if i["route_id"] == "38"], 679, 10272
-    )
-    bus_31_eta, bus_31_json = bus_eta(
-        [i for i in septa_response if i["route_id"] == "31"], 679, 10272
-    )
+    bus_38_eta, bus_31_json = bus_eta([i for i in septa_response if i["route_id"] == "38"], 679, 10272)
+    bus_31_eta, bus_31_json = bus_eta([i for i in septa_response if i["route_id"] == "31"], 679, 10272)
     pprint(bus_38_eta, bus_31_eta)
+
 
 def bus_eta(buses, start_stop_id, end_stop_id, direction="Eastbound"):
     septa_headers = {"Accept": "application/json"}
@@ -885,9 +809,8 @@ def bus_eta(buses, start_stop_id, end_stop_id, direction="Eastbound"):
         if bus["delay"] >= 998:
             print("bus delay too long")
             continue
-        stop_times = requests.get(
-            f"https://www3.septa.org/api/v2/trip-update/?trip_id={bus['trip_id']}", headers=septa_headers
-        ).json()["stop_times"]
+        stop_times = requests.get(f"https://www3.septa.org/api/v2/trip-update/?trip_id={bus['trip_id']}",
+            headers=septa_headers).json()["stop_times"]
         start_stop_json = [i for i in stop_times if i["stop_id"] == start_stop_id]
         if not start_stop_json:
             print("no start stop")
@@ -917,36 +840,18 @@ def determine_streaming_service(service):
     if service in service_data.keys():
         return service
     service_names = [i for i in service_data.keys()]
-    function = [
-            {"name": "add_streaming_service",
-                "description": "adds a streaming service to the list of services I have access to",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "service_name": {
-                            "type": "string",
-                            "description": "the name of the streaming service to add, enums are case sensitive",
-                            "enum": []
-                        }
-                    },
-                    "required": [
-                        "service_name"
-                    ]
-            }
-        }
-    ]
+    function = [{"name": "add_streaming_service",
+                 "description": "adds a streaming service to the list of services I have access to",
+                 "parameters": {"type": "object", "properties": {"service_name": {"type": "string",
+                     "description": "the name of the streaming service to add, enums are case sensitive", "enum": []}},
+                     "required": ["service_name"]}}]
     function[0]["parameters"]["properties"]["service_name"]["enum"] = service_names
-    context = [
-        {"role": "user", "content": f"add the streaming service {service} to my list"}
-    ]
+    context = [{"role": "user", "content": f"add the streaming service {service} to my list"}]
     json_data = {"model": gpt_model, "messages": context, "functions": function}
-    response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers=gpt_header,
-        json=json_data,
-    ).json()
+    response = requests.post("https://api.openai.com/v1/chat/completions", headers=gpt_header, json=json_data, ).json()
     response = response["choices"][0]["message"]["function_call"]["arguments"]
     return json.loads(response)["service_name"]
+
 
 def determine_addon(service, addon):
     if log("determine_addon"):
@@ -957,36 +862,17 @@ def determine_addon(service, addon):
         return addon
     addon_list = {data["displayName"]: id for id, data in service_data.items()}
     addon_names = [i for i in addon_list.keys()]
-    function = [
-            {"name": "select_addon",
-                "description": "selects an addon for the streaming service",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "addon": {
-                            "type": "string",
-                            "description": "the name of the addon to add, ENUMS ARE CASE SENSITIVE",
-                            "enum": []
-                        }
-                    },
-                    "required": [
-                        "addon"
-                    ]
-            }
-        }
-    ]
+    function = [{"name": "select_addon", "description": "selects an addon for the streaming service",
+                 "parameters": {"type": "object", "properties": {"addon": {"type": "string",
+                     "description": "the name of the addon to add, ENUMS ARE CASE SENSITIVE", "enum": []}},
+                     "required": ["addon"]}}]
     function[0]["parameters"]["properties"]["addon"]["enum"] = sorted(addon_names)
-    context = [
-        {"role": "user", "content": f"add the streaming service {addon} to my list"}
-    ]
+    context = [{"role": "user", "content": f"add the streaming service {addon} to my list"}]
     json_data = {"model": gpt_model, "messages": context, "functions": function}
-    response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers=gpt_header,
-        json=json_data,
-    ).json()
+    response = requests.post("https://api.openai.com/v1/chat/completions", headers=gpt_header, json=json_data, ).json()
     response = response["choices"][0]["message"]["function_call"]["arguments"]
     return addon_list[json.loads(response)["addon"]]
+
 
 def check_workout_split():
     if log("check_workout_split"):
@@ -995,6 +881,7 @@ def check_workout_split():
         current_split = f.readlines()[0].strip()
     if current_split not in workout_splits.keys():
         set_workout_split("ppl")
+
 
 def check_commands_file():
     if log("check_commands_file"):
@@ -1015,13 +902,15 @@ def check_commands_file():
     with open("text_files/command_list", "w") as f:
         f.writelines(commands)
 
+
 def available_streaming_services():
     if log("available_streaming_services"):
         return
     with open("text_files/streaming_services.json") as f:
         services = json.load(f)
-    available = {k: v["my_plan"] for k,v in services.items() if v["my_plan"]["type"]}
+    available = {k: v["my_plan"] for k, v in services.items() if v["my_plan"]["type"]}
     return available
+
 
 def get_available_media(args, get_all=False):
     if log("get_available_media"):
@@ -1030,17 +919,16 @@ def get_available_media(args, get_all=False):
     with open("text_files/media_data.json") as f:
         media_dict = json.load(f)
     media_dict = media_dict[media_type]
-    media_dict = {k:v for k,v in media_dict.items() if not v["needs_data"]}
-    media_dict = {k:v for k,v in media_dict.items() if v["status"] in ["Released", "Returning Series", "Ended", "Canceled"]}
+    media_dict = {k: v for k, v in media_dict.items() if not v["needs_data"]}
+    media_dict = {k: v for k, v in media_dict.items() if
+                  v["status"] in ["Released", "Returning Series", "Ended", "Canceled"]}
     if "genre" in args.keys():
         genre = args["genre"]
-        media_dict = {
-            k:v for k,v in media_dict.items()
-            if ("genres" in v.keys()) and (genre in [i.lower() for i in v["genres"]])
-        }
+        media_dict = {k: v for k, v in media_dict.items() if
+            ("genres" in v.keys()) and (genre in [i.lower() for i in v["genres"]])}
     if "runtime" in args.keys():
         runtime = args["runtime"]
-        media_dict = {k:v for k,v in media_dict.items() if "runtime" in v.keys() and v["runtime"] <= runtime}
+        media_dict = {k: v for k, v in media_dict.items() if "runtime" in v.keys() and v["runtime"] <= runtime}
     if media_dict == {}:
         return {}
     if get_all:
@@ -1051,22 +939,24 @@ def get_available_media(args, get_all=False):
         if "streamingInfo" not in media.keys():
             continue
         for service_data in media["streamingInfo"]["us"]:
-                if "service" in service_data.keys():
-                    service = service_data["service"]
-                else:
-                    continue
-                if service_data["streamingType"] == "free":
-                    pass
-                elif (service_data["service"] not in services.keys()) or (services[service]["type"] != service_data["streamingType"]):
-                    continue
-                elif services[service]["type"] == "addon" and services[service]["addon"] != service_data["addon"]:
-                    continue
-                if media["title"] in available_media.keys():
-                    available_media[media["title"]].append(service)
-                else:
-                    available_media[media["title"]] = [service]
-                break
+            if "service" in service_data.keys():
+                service = service_data["service"]
+            else:
+                continue
+            if service_data["streamingType"] == "free":
+                pass
+            elif (service_data["service"] not in services.keys()) or (
+                    services[service]["type"] != service_data["streamingType"]):
+                continue
+            elif services[service]["type"] == "addon" and services[service]["addon"] != service_data["addon"]:
+                continue
+            if media["title"] in available_media.keys():
+                available_media[media["title"]].append(service)
+            else:
+                available_media[media["title"]] = [service]
+            break
     return available_media
+
 
 def log_rate_limit(domain):
     if log("log_rate_limit"):
@@ -1078,6 +968,7 @@ def log_rate_limit(domain):
     with open("text_files/rate_limit.json", "w") as f:
         json.dump(rate_limit_list, f, indent=2)
 
+
 def remove_rate_limit(domain):
     if log("remove_rate_limit"):
         return
@@ -1086,6 +977,7 @@ def remove_rate_limit(domain):
     rate_limit_list = [i for i in rate_limit_list if i["domain"] != domain]
     with open("text_files/rate_limit.json", "w") as f:
         json.dump(rate_limit_list, f, indent=2)
+
 
 def is_rate_limited(domain, wait_time):
     if log("is_rate_limited"):
@@ -1102,6 +994,7 @@ def is_rate_limited(domain, wait_time):
         return False
     return True
 
+
 def get_missing_media_data():
     if log("check_for_media_data"):
         return
@@ -1110,29 +1003,23 @@ def get_missing_media_data():
     missing_data = {"movie": [], "show": []}
     for media_type in ["movie", "show"]:
         for media_name, media_data in media_list[media_type].items():
-            if media_data["needs_data"] or int(media_data["last_updated"]) < (time.time() - 60*60*24*7):
+            if media_data["needs_data"] or int(media_data["last_updated"]) < (time.time() - 60 * 60 * 24 * 7):
                 missing_data[media_type].append(media_name)
     return missing_data
 
+
 def add_media_data(media_type, media_name):
-    return # todo: fix this
+    return  # todo: fix this
     if log("add_media_data"):
         return
-    if is_rate_limited("add_media_data", 60*60*2):
+    if is_rate_limited("add_media_data", 60 * 60 * 2):
         return
     if media_type != "show":
-        return # todo: find an alternative way to get movie data
+        return  # todo: find an alternative way to get movie data
     url = "https://streaming-availability.p.rapidapi.com/shows/search/title"
-    headers = {
-        "X-RapidAPI-Key": streaming_availability_api_key,
-        "X-RapidAPI-Host": "streaming-availability.p.rapidapi.com",
-    }
-    querystring = {
-        "title": media_name,
-        "country": "us",
-        "show_type": "all",
-        "output_language": "en",
-    }
+    headers = {"X-RapidAPI-Key": streaming_availability_api_key,
+        "X-RapidAPI-Host": "streaming-availability.p.rapidapi.com", }
+    querystring = {"title": media_name, "country": "us", "show_type": "all", "output_language": "en", }
     response = requests.get(url, headers=headers, params=querystring)
     if response.status_code == 429:
         log_rate_limit("add_media_data")
@@ -1156,7 +1043,8 @@ def add_media_data(media_type, media_name):
         tmdb_data = tmdb.TV(tmdb_id).info()
     response = response | tmdb_data
     useless_attributes = ["adult", "backdrop_path", "homepage", "imdbId", "imdb_id", "original_language", "tmdbId",
-        "original_title", "originalTitle", "poster_path", "production_countries", "spoken_languages", "tagline", "video", "year"]
+                          "original_title", "originalTitle", "poster_path", "production_countries", "spoken_languages",
+                          "tagline", "video", "year"]
     if "belongs_to_collection" in response.keys() and response["belongs_to_collection"]:
         if "backdrop_path" in response["belongs_to_collection"].keys():
             del response["belongs_to_collection"]["backdrop_path"]
@@ -1176,13 +1064,15 @@ def add_media_data(media_type, media_name):
     except:
         pass
     response["genres"] = [i["name"].lower() for i in response["genres"]]
-    response["production_companies"] = [{"name":i["name"], "id":i["id"], "origin_country":i["origin_country"]} for i in response["production_companies"]]
+    response["production_companies"] = [{"name": i["name"], "id": i["id"], "origin_country": i["origin_country"]} for i
+                                        in response["production_companies"]]
     if "us" in response["streamingInfo"].keys():
         response["streamingInfo"] = {"us": response["streamingInfo"]["us"]}
     else:
         response["streamingInfo"] = response["streamingInfo"] | {"us": []}
     for i in range(len(response["streamingInfo"]["us"])):
-        streaming_keys = [k for k in ["price", "availableSince", "addon", "leaving", "quality"] if k in response["streamingInfo"]["us"][i].keys()]
+        streaming_keys = [k for k in ["price", "availableSince", "addon", "leaving", "quality"] if
+                          k in response["streamingInfo"]["us"][i].keys()]
         streaming_keys.extend(["service", "streamingType"])
         response["streamingInfo"]["us"][i] = {k: response["streamingInfo"]["us"][i][k] for k in streaming_keys}
     with open("text_files/media_data.json") as f:
@@ -1192,19 +1082,17 @@ def add_media_data(media_type, media_name):
     with open("text_files/media_data.json", "w") as f:
         json.dump(media_data, f, indent=2)
 
+
 def add_job(name, params={}):
     if log("add_job"):
         return
-    job = {
-        "name": name,
-        "timestamp": str(time.time()),
-        "params": params
-    }
+    job = {"name": name, "timestamp": str(time.time()), "params": params}
     with open("text_files/jobs.json") as f:
         all_jobs = list(json.load(f))
     all_jobs.append(job)
     with open("text_files/jobs.json", "w") as f:
         json.dump(all_jobs, f, indent=2)
+
 
 def remove_job(name):
     if log("remove_job"):
@@ -1215,6 +1103,7 @@ def remove_job(name):
     with open("text_files/jobs.json", "w") as f:
         json.dump(all_jobs, f, indent=2)
 
+
 def to_negative_timestamp(date):
     if log("to_negative_timestamp"):
         return
@@ -1222,6 +1111,7 @@ def to_negative_timestamp(date):
     total_year_seconds = 1970 - date[0] * 365.25 * 24 * 60 * 60
     partial_year_seconds = datetime(1970, date[1], date[2], date[3], date[4], date[5]).timestamp()
     return (total_year_seconds - partial_year_seconds) * -1
+
 
 def to_timestamp(date):
     if log("to_timestamp"):
@@ -1236,15 +1126,15 @@ def to_timestamp(date):
         match date.count("/"):
             case 2:
                 if int(date.split("/")[0]) < 1970:
-                    return to_negative_timestamp(date+"/00/00/00")
+                    return to_negative_timestamp(date + "/00/00/00")
                 return datetime.strptime(date, "%Y/%m/%d").timestamp()
             case 3:
                 if int(date.split("/")[0]) < 1970:
-                    return to_negative_timestamp(date+"/00/00")
+                    return to_negative_timestamp(date + "/00/00")
                 return datetime.strptime(date, "%Y/%m/%d/%H").timestamp()
             case 4:
                 if int(date.split("/")[0]) < 1970:
-                    return to_negative_timestamp(date+"/00")
+                    return to_negative_timestamp(date + "/00")
                 return datetime.strptime(date, "%Y/%m/%d/%H/%M").timestamp()
             case 5:
                 if int(date.split("/")[0]) < 1970:
@@ -1252,11 +1142,13 @@ def to_timestamp(date):
                 return datetime.strptime(date, "%Y/%m/%d/%H/%M/%S").timestamp()
         return date
 
+
 def set_workout_split(split):
     if log("set_workout_split"):
         return
     with open("text_files/current_workout_split", "w") as workout_split_file:
         workout_split_file.write(split)
+
 
 def get_current_workout_split():
     if log("get_current_workout_split"):
@@ -1265,25 +1157,12 @@ def get_current_workout_split():
         split = workout_split_file.readline()
     return split.strip()
 
+
 def get_train_price(station1, station2, response=None):
     if log("get_train_price"):
         return
-    city_weekday = {
-        0: 3.75,
-        1: 3.75,
-        2: 4.75,
-        3: 5.75,
-        4: 6.50,
-        5: 8.25,
-    }
-    city_weekend = {
-        0: 3.75,
-        1: 3.75,
-        2: 4.25,
-        3: 5.25,
-        4: 5.25,
-        5: 8.25,
-    }
+    city_weekday = {0: 3.75, 1: 3.75, 2: 4.75, 3: 5.75, 4: 6.50, 5: 8.25, }
+    city_weekend = {0: 3.75, 1: 3.75, 2: 4.25, 3: 5.25, 4: 5.25, 5: 8.25, }
     local_price = 3.75
     extended_price = 6.5
     airport_price = 6.5
@@ -1301,13 +1180,13 @@ def get_train_price(station1, station2, response=None):
     if response and zone1 != 0 and zone2 != 0:
         if response["isdirect"] == "false" and get_station_zone(response["Connection"]) == 0:
             return extended_price
-    if zone1>0 and zone2<0:
+    if zone1 > 0 and zone2 < 0:
         return extended_price
-    if zone1<0 and zone2>0:
+    if zone1 < 0 and zone2 > 0:
         return extended_price
-    if zone1<0 and zone2<0:
+    if zone1 < 0 and zone2 < 0:
         return local_price
-    if zone1>0 and zone2>0:
+    if zone1 > 0 and zone2 > 0:
         return local_price
     now = datetime.now(tz)
     if not response:
@@ -1323,6 +1202,7 @@ def get_train_price(station1, station2, response=None):
         return city_weekend[zone2]
     return city_weekend[zone1]
 
+
 def get_station_zone(station):
     if log("get_station_zone"):
         return
@@ -1330,21 +1210,22 @@ def get_station_zone(station):
         station_inputs = dict(json.load(f))
     return int(station_inputs[station])
 
+
 def is_septa_holiday():
     if log("is_septa_holiday"):
         return
     now = datetime.now(tz)
-    if rn("%m/%d") == "01/01": #New Year's Day
+    if rn("%m/%d") == "01/01":  # New Year's Day
         return True
-    if rn("%m/%d") == "07/04": #Independence Day
+    if rn("%m/%d") == "07/04":  # Independence Day
         return True
-    if rn("%m/%d") == "12/25": #Christmas
+    if rn("%m/%d") == "12/25":  # Christmas
         return True
-    if now.weekday() == 0 and now.month == 5 and now.day >= 25: #Memorial Day
+    if now.weekday() == 0 and now.month == 5 and now.day >= 25:  # Memorial Day
         return True
-    if now.weekday() == 0 and now.month == 9 and now.day <= 7: #Labor Day
+    if now.weekday() == 0 and now.month == 9 and now.day <= 7:  # Labor Day
         return True
-    if now.month == 11: #Thanksgiving
+    if now.month == 11:  # Thanksgiving
         first = date(now.year, 11, 1)
         thurs = 1 + (7 - (first.weekday() - 3))
         if thurs > 7:
@@ -1354,12 +1235,14 @@ def is_septa_holiday():
             return True
     return False
 
+
 def set_max(set):
     if log("set_max"):
         return
     reps = np.mean(set["reps"])
     weight = np.mean(set["weight"])
     return one_rep_max(reps, weight)
+
 
 def exercise_maxes():
     if log("exercise_maxes"):
@@ -1378,12 +1261,14 @@ def exercise_maxes():
                 exercise_maxes[name] = {workout["start"]: set_max(workout["exercises"][name])}
     return exercise_maxes
 
+
 def get_exercise_log():
     if log("get_exercise_log"):
         return
     with open("text_files/workout_log") as workout_file:
         workout_log = list(json.load(workout_file))
     return workout_log
+
 
 def search_tracks(id):
     if log("search_tracks"):
@@ -1397,22 +1282,27 @@ def search_tracks(id):
             return track
     return False
 
+
 def clear_suggestions_playlist(sp, playlist_id):
     if log("clear_suggestions_playlist"):
         return
     limit = 100
-    playlist = dict(sp.playlist(playlist_id))["tracks"]
-    if not int(playlist["total"]):
-        print("No tracks in playlist")
-        return
-    playlist = playlist["items"]
-    liked_tracks = [i["track"]["id"] for i in playlist if search_tracks(i["track"]["id"])]
-    if len(playlist) > limit:
-        for i in range(iterations(len(playlist)-limit, limit)):
-            track_batch = dict(sp.playlist_items(playlist_id, offset=i*limit, limit=limit))
-            liked_tracks.extend([i["track"]["id"] for i in track_batch if search_tracks(i["track"]["id"])])
-    for i in liked_tracks:
-        sp.playlist_remove_all_occurrences_of_items(playlist_id, [i])
+    try:
+        playlist = dict(sp.playlist(playlist_id))["tracks"]
+        if not int(playlist["total"]):
+            print("No tracks in playlist")
+            return
+        playlist = playlist["items"]
+        liked_tracks = [i["track"]["id"] for i in playlist if search_tracks(i["track"]["id"])]
+        if len(playlist) > limit:
+            for i in range(iterations(len(playlist) - limit, limit)):
+                track_batch = dict(sp.playlist_items(playlist_id, offset=i * limit, limit=limit))
+                liked_tracks.extend([i["track"]["id"] for i in track_batch if search_tracks(i["track"]["id"])])
+        for i in liked_tracks:
+            sp.playlist_remove_all_occurrences_of_items(playlist_id, [i])
+    except Exception as e:
+        pprint(e)
+
 
 def check_file_timestamps(filename, strf_format="%Y/%m/%d/%H/%M", remove_past=False):
     '''
@@ -1420,7 +1310,7 @@ def check_file_timestamps(filename, strf_format="%Y/%m/%d/%H/%M", remove_past=Fa
     '''
     if log("check_file_timestamps"):
         return
-    with open("text_files/"+filename) as f:
+    with open("text_files/" + filename) as f:
         lines = f.readlines()
     now = datetime.now(tz)
     for i in range(len(lines)):
@@ -1430,12 +1320,13 @@ def check_file_timestamps(filename, strf_format="%Y/%m/%d/%H/%M", remove_past=Fa
             date_obj = date_obj.replace(tzinfo=tz)
             if not remove_past:
                 continue
-            if (now-date_obj).total_seconds() > 0:
+            if (now - date_obj).total_seconds() > 0:
                 lines[i] = ""
         except:
             lines[i] = ""
     lines = [i for i in lines if i]
     return lines
+
 
 def check_brentford_file():
     if log("check_brentford_file"):
@@ -1444,9 +1335,10 @@ def check_brentford_file():
     for i in range(len(games)):
         games[i] = games[i].strip().split(":")
         games[i][1] = games[i][1].title()
-        games[i] = ":".join(games[i])+"\n"
+        games[i] = ":".join(games[i]) + "\n"
     with open("text_files/brentford", "w") as brentford_file:
         brentford_file.writelines(sorted(games))
+
 
 def check_weight_file():
     if log("check_weight_file"):
@@ -1456,12 +1348,13 @@ def check_weight_file():
         try:
             weights[i] = weights[i].strip().split(":")
             weights[i][1] = str(float(weights[i][1]))
-            weights[i] = ":".join(weights[i])+"\n"
+            weights[i] = ":".join(weights[i]) + "\n"
         except:
             weights[i] = False
     weights = [i for i in weights if i]
     with open("text_files/weight.txt", "w") as weight_file:
         weight_file.writelines(sorted(weights))
+
 
 def check_quote_file():
     if log("check_quote_file"):
@@ -1489,18 +1382,14 @@ def check_quote_file():
         with open("text_files/used_quotes", "w") as used_quotes_file:
             used_quotes_file.writelines(used_quotes)
 
+
 def clean(updates=True):
-    if log("clean"):
-        return
+    # if log("clean"):
+    #     return
     if updates:
-        threading.Thread(target=update_spotify_data).start()
-    # add_job("get_media_data")
-    check_brentford_file()
-    clear_file("text_files/cancel.json")
-    check_commands_file()
-    check_workout_split()
-    check_quote_file()
-    check_weight_file()
+        threading.Thread(
+            target=update_spotify_data).start()  # add_job("get_media_data")  # check_brentford_file()  # clear_file("text_files/cancel.json")  # check_commands_file()  # check_workout_split()  # check_quote_file()  # check_weight_file()
+
 
 def get_time(args):
     if log("get_time"):
@@ -1510,6 +1399,7 @@ def get_time(args):
     tz_obj = pytz.timezone(tz_str)
     now = datetime.now(tz_obj)
     message_user(f"""It is currently {now.strftime("%I:%M %p")} in {place}.""")
+
 
 def get_todays_word():
     if log("get_todays_word"):
@@ -1521,11 +1411,13 @@ def get_todays_word():
     word = element[0].text
     return word
 
+
 def delete_file(file_name):
     if log("delete_file"):
         return
     if os.path.exists(file_name):
         os.remove(file_name)
+
 
 def error_count_notify():
     if log("error_count_notify"):
@@ -1541,9 +1433,10 @@ def error_count_notify():
         timestamp = error_list[i]["timestamp"]
         name = error_list[i]["name"]
         timestamp = datetime.fromtimestamp(timestamp, tz)
-        if (now-timestamp).total_seconds() < 86400:
+        if (now - timestamp).total_seconds() < 86400:
             error_count.append(name)
-    return(Counter(error_count))
+    return (Counter(error_count))
+
 
 def morning_message():
     if log("morning_message"):
@@ -1558,7 +1451,8 @@ def morning_message():
     # message += f"""Today's word of the day is "{get_todays_word()}"\n"""
     message += "Here's today's weather:\n\t"
     message += formatted_weather().replace("\n", "\n\t")
-    return(message)
+    return (message)
+
 
 def gpt_request(prompt, function_call=False, no_context=False, context=None):
     if log("gpt_request"):
@@ -1569,15 +1463,13 @@ def gpt_request(prompt, function_call=False, no_context=False, context=None):
     elif not no_context and context:
         json_data = {"model": gpt_model, "messages": [context]}
     elif function_call:
-        json_data = {"model": gpt_model, "messages": [{"role": "user", "content": prompt}], "functions": gpt_functions()}
+        json_data = {"model": gpt_model, "messages": [{"role": "user", "content": prompt}],
+                     "functions": gpt_functions()}
     else:
         json_data = {"model": gpt_model, "messages": conversation}
-    response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers=gpt_header,
-        json=json_data,
-    )
+    response = requests.post("https://api.openai.com/v1/chat/completions", headers=gpt_header, json=json_data, )
     return response.json()
+
 
 def gpt_functions():
     if log("gpt_functions"):
@@ -1585,6 +1477,7 @@ def gpt_functions():
     with open("text_files/functions.json") as f:
         functions = json.load(f)
     return functions
+
 
 def brentford_plays_today():
     if log("brentford_plays_today"):
@@ -1597,10 +1490,12 @@ def brentford_plays_today():
             return i.strip().split(":")[1]
     return False
 
+
 def one_rep_max(reps, weight):
     if log("one_rep_max"):
         return
-    return round(weight/(1.0278-(0.0278*reps)))
+    return round(weight / (1.0278 - (0.0278 * reps)))
+
 
 def is_first_set(num):
     if log("is_first_set"):
@@ -1613,10 +1508,11 @@ def is_first_set(num):
             return []
     return search_exercises(num) not in list(exercises.keys())
 
+
 def min_sec(total_seconds):
     if log("min_sec"):
         return
-    minutes = int(total_seconds//60)
+    minutes = int(total_seconds // 60)
     seconds = int(round(total_seconds % 60))
     min_string = "minutes"
     sec_string = "seconds"
@@ -1628,6 +1524,7 @@ def min_sec(total_seconds):
         return f"{seconds} {sec_string}"
     return f"{minutes} {min_string} and {seconds} {sec_string}"
 
+
 def get_day_exercises(all_exercises):
     if log("get_day_exercises"):
         return
@@ -1635,6 +1532,7 @@ def get_day_exercises(all_exercises):
     gym_day = workout_splits[current_split][get_gym_day_num()]
     todays_exercises = [i for i in all_exercises if gym_day in i["exercise_day"][current_split]]
     return todays_exercises
+
 
 def search_exercises(num):
     if log("search_exercises"):
@@ -1644,6 +1542,7 @@ def search_exercises(num):
     for i in exercise_list:
         if int(i["num"]) == num:
             return i["name"]
+
 
 def log_set(exercise_num, first=False):
     if log("log_set"):
@@ -1670,11 +1569,9 @@ def log_set(exercise_num, first=False):
             workout_dict = {}
     if not workout_dict:
         day_type = workout_splits[get_current_workout_split()][get_gym_day_num()]
-        workout_dict = {
-            "exercises": {}, "start": time.time(), "end": None,
-            "day_type": day_type, "split": get_current_workout_split()
-        }
-        first=True
+        workout_dict = {"exercises": {}, "start": time.time(), "end": None, "day_type": day_type,
+            "split": get_current_workout_split()}
+        first = True
     if first:
         workout_dict["exercises"][name] = {"sets": 1, "reps": [reps], "weight": [weight]}
     else:
@@ -1683,6 +1580,7 @@ def log_set(exercise_num, first=False):
         workout_dict["exercises"][name]["weight"].append(weight)
     with open("text_files/current_workout.json", "w") as workout_file:
         json.dump(workout_dict, workout_file, indent=2)
+
 
 def end_workout(finished):
     if log("end_workout"):
@@ -1708,6 +1606,7 @@ def end_workout(finished):
         error_report("end_workout")
     clear_file("text_files/current_workout.json")
 
+
 def get_gym_day_num():
     if log("get_gym_day"):
         return 0
@@ -1717,11 +1616,13 @@ def get_gym_day_num():
         return 0
     return int(gym_day)
 
+
 def set_gym_day(day_num):
     if log("set_gym_day"):
         return
     with open("text_files/gym_day", "w") as gym_day_file:
         gym_day_file.write(str(day_num))
+
 
 def increment_gym_day(increment=1):
     if log("increment_gym_day"):
@@ -1733,6 +1634,7 @@ def increment_gym_day(increment=1):
         gym_day = 0
     set_gym_day(gym_day)
 
+
 def clear_file(file_name):
     if log("clear_file"):
         return
@@ -1741,6 +1643,7 @@ def clear_file(file_name):
         json.dump([], file)
     file.close()
 
+
 def log_response(response):
     log(response, "user", False, False)
     if log("log_response"):
@@ -1748,10 +1651,12 @@ def log_response(response):
     with open("text_files/response", "w") as message_file:
         message_file.write(response)
 
+
 def clear_response():
     if log("clear_response"):
         return
     clear_file("text_files/response")
+
 
 def get_response(question=None, wait_time=300, confirmation=None):
     if log("get_response"):
@@ -1776,6 +1681,7 @@ def get_response(question=None, wait_time=300, confirmation=None):
     message_user("nvm")
     set_in_conversation(False)
 
+
 def get_weight():
     if log("get_weight"):
         return
@@ -1783,6 +1689,7 @@ def get_weight():
     if not response:
         return
     log_weight(response)
+
 
 def set_in_conversation(is_in_conversation):
     if log("set_in_conversation"):
@@ -1792,12 +1699,14 @@ def set_in_conversation(is_in_conversation):
     with open("text_files/in_conversation", "w") as message_file:
         message_file.write(str(is_in_conversation))
 
+
 def in_conversation():
     if log("in_conversation"):
         return
     with open("text_files/in_conversation") as message_file:
         conversation_bool = message_file.read().strip()
     return conversation_bool == "True"
+
 
 def check_and_cancel(name):
     '''
@@ -1827,6 +1736,7 @@ def check_and_cancel(name):
     if (rn("date").timestamp() - float(timestamps[0])) <= 86400:
         cancel(name)
 
+
 def get_cancels():
     try:
         with open("text_files/cancel.json") as cancel_file:
@@ -1834,6 +1744,7 @@ def get_cancels():
     except json.decoder.JSONDecodeError:
         cancels = []
     return cancels
+
 
 def cancel(name):
     log("cancel")
@@ -1844,6 +1755,7 @@ def cancel(name):
     cancels.append(name)
     with open("text_files/cancel.json", "w") as cancel_file:
         json.dump(cancels, cancel_file, indent=2)
+
 
 def error_report(name, reason=None):
     log("error_report")
@@ -1858,19 +1770,21 @@ def error_report(name, reason=None):
         json.dump(error_list, error_list_file, indent=2)
     check_and_cancel(name)
 
+
 def num_suffix(num):
     if log("num_suffix"):
         return
     num = str(int(num))
     if len(num) > 2:
-        num = num[len(num)-2:]
-    if num in ["1", "21","31"]:
+        num = num[len(num) - 2:]
+    if num in ["1", "21", "31"]:
         return "st"
-    if num in ["2","22","32"]:
+    if num in ["2", "22", "32"]:
         return "nd"
-    if num in ["3","23","33"]:
+    if num in ["3", "23", "33"]:
         return "rd"
     return "th"
+
 
 def get_weather(data="full"):
     if log("get_weather"):
@@ -1890,7 +1804,7 @@ def get_weather(data="full"):
             try:
                 temp = int(re.search(r"Wind Chill*\d+°F", weather_soup).group()[10:-2])
             except:
-                temp = int(np.round(float(re.search(r"\d+°F", weather_soup).group()[:-2]),0))
+                temp = int(np.round(float(re.search(r"\d+°F", weather_soup).group()[:-2]), 0))
         if data == "humidity" or full:
             humidity = int(re.search(r"\d+%", weather_soup).group()[:-1])
         if data == "wind_speed" or full:
@@ -1900,7 +1814,7 @@ def get_weather(data="full"):
         if data == "dewpoint" or full:
             dewpoint = int(re.search(r"Dewpoint\s\d+°F", weather_soup).group()[9:-2])
         if data == "vis" or full:
-            vis = re.search("Visibility\n.+", weather_soup).group().replace("Visibility\n","")
+            vis = re.search("Visibility\n.+", weather_soup).group().replace("Visibility\n", "")
         if data == "conditions":
             return weather_conditions
         elif data == "temp":
@@ -1913,14 +1827,13 @@ def get_weather(data="full"):
             return dewpoint
         elif data == "vis":
             return vis
-        weather_data = {
-            "conditions":weather_conditions,"temp":temp,"humidity":humidity,
-            "wind_speed": wind_speed, "dewpoint":dewpoint,"vis":vis
-            }
+        weather_data = {"conditions": weather_conditions, "temp": temp, "humidity": humidity, "wind_speed": wind_speed,
+            "dewpoint": dewpoint, "vis": vis}
         return weather_data
     except:
         error_report("get_weather")
         return "error"
+
 
 def formatted_weather():
     if log("formatted_weather"):
@@ -1936,28 +1849,29 @@ def formatted_weather():
         error_report("formatted_weather")
         return "error"
     message = f"Temperature - {temp}°\nConditions - {conditions}\n"
-    if 62 <dewpoint<69:
+    if 62 < dewpoint < 69:
         message += "Humidity - Above Average\n"
-    elif 69<=dewpoint:
+    elif 69 <= dewpoint:
         message += "Humidity - High\n"
-    elif humidity<=30:
+    elif humidity <= 30:
         message += "Humidity - Very Low\n"
-    elif humidity<=45:
+    elif humidity <= 45:
         message += "Humidity - Low\n"
     else:
         message += "Humidity - Average\n"
-    if wind_speed>=25:
+    if wind_speed >= 25:
         message += "Wind Speed - Extremely High\n"
-    elif 17<=wind_speed<25:
+    elif 17 <= wind_speed < 25:
         message += "Wind Speed - Very High\n"
-    elif 10<=wind_speed<17:
+    elif 10 <= wind_speed < 17:
         message += "Wind Speed - Windy\n"
-    elif 5<=wind_speed<10:
+    elif 5 <= wind_speed < 10:
         message += "Wind Speed - Light Breeze\n"
     else:
         message += "Wind Speed - Negligible\n"
     message += f"""Visibility - {weather["vis"].replace("10.00", "10")}"""
     return message.replace("Fog/Mist", "Foggy")
+
 
 def uncancel(name):
     log("uncancel")
@@ -1968,6 +1882,7 @@ def uncancel(name):
     cancels.remove(name)
     with open("text_files/cancel.json", "w") as cancel_file:
         json.dump(cancels, cancel_file, indent=2)
+
 
 def get_quote(scan=None):
     if log("get_quote"):
@@ -2004,6 +1919,7 @@ def get_quote(scan=None):
         return message
     return quote
 
+
 def weight_date_format(line):
     if log("weight_date_format"):
         return
@@ -2011,15 +1927,17 @@ def weight_date_format(line):
     line = line.split(":")
     return [datetime.strptime(line[0], datetime_format), line[1]]
 
+
 def moving_avg(data, window):
     if log("moving_avg"):
         return
     avg = []
     for i in range(window, len(data)):
-        avg.append(np.mean(data[i-window:i]))
+        avg.append(np.mean(data[i - window:i]))
     for i in range(window):
         avg.insert(0, avg[0])
     return avg
+
 
 def closest_num(num, lst):
     if log("closest_num"):
@@ -2027,14 +1945,16 @@ def closest_num(num, lst):
     closest = 0
     num = int(num)
     for i in range(len(lst)):
-        if abs(lst[i]-num) < abs(lst[closest]-num):
+        if abs(lst[i] - num) < abs(lst[closest] - num):
             closest = i
     return closest
+
 
 def slope(m, x, b):
     if log("slope"):
         return
-    return m*x+b
+    return m * x + b
+
 
 def create_graph(x, y, data_type, plot_attributes):
     if log("create_graph"):
@@ -2056,12 +1976,12 @@ def create_graph(x, y, data_type, plot_attributes):
         for i in range(len(bulk_cut_dates)):
             start = closest_num(bulk_cut_dates[i], x)
             color = "#b81414"
-            if i%2==0:
+            if i % 2 == 0:
                 color = "#109410"
-            if i == len(bulk_cut_dates)-1:
+            if i == len(bulk_cut_dates) - 1:
                 plt.plot(x[start:], avg[start:], color=color)
                 continue
-            end = closest_num(bulk_cut_dates[i+1], x)
+            end = closest_num(bulk_cut_dates[i + 1], x)
             plt.plot(x[start:end], avg[start:end], color=color)
     elif show_moving_avg:
         avg = moving_avg(y, window)
@@ -2072,9 +1992,9 @@ def create_graph(x, y, data_type, plot_attributes):
         regression_line = list(map(slope_func, x))
         plt.plot(x, regression_line, color="#3b3b3b")
     year_position, year = [], []
-    for i in range(int(rn("%y"))-21+1):
-        year_position.append((i+2021)*365)
-        year.append(str(i+21))
+    for i in range(int(rn("%y")) - 21 + 1):
+        year_position.append((i + 2021) * 365)
+        year.append(str(i + 21))
     while min(x) > year_position[1]:
         year_position.pop(0)
         year.pop(0)
@@ -2089,14 +2009,16 @@ def create_graph(x, y, data_type, plot_attributes):
     plt.legend(["Not Dieting", "Bulking", "Cutting"])
     plt.savefig(plot_attributes["filename"], dpi=dpi)
 
+
 # start of spotify functions
 
 def iterations(length, max_request=50):
     if log("iterations"):
         return
     if length % max_request == 0:
-        return int((length/max_request)-1)
-    return int(str(length/max_request).split(".")[0])
+        return int((length / max_request) - 1)
+    return int(str(length / max_request).split(".")[0])
+
 
 def format_song_name(song_name):
     if log("format_song_name"):
@@ -2109,6 +2031,7 @@ def format_song_name(song_name):
         song_name = song_name[:-1]
     return song_name
 
+
 def format_artist(artist_dict):
     if log("format_artist"):
         return
@@ -2117,6 +2040,7 @@ def format_artist(artist_dict):
         if field in artist_dict.keys():
             del artist_dict[field]
     return artist_dict
+
 
 def format_track(song, track_num):
     if log("format_track"):
@@ -2133,8 +2057,7 @@ def format_track(song, track_num):
     for i in extra_fields:
         if i in song["album"].keys():
             del song["album"][i]
-    song["album"]["artists"] = [
-        format_artist(i) for i in song["album"]["artists"]]
+    song["album"]["artists"] = [format_artist(i) for i in song["album"]["artists"]]
     song["artists"] = [format_artist(i) for i in song["artists"]]
     extra_fields = ["available_markets", "disc_number", "external_ids", "external_urls", "href", "preview_url", "uri"]
     for i in extra_fields:
@@ -2146,10 +2069,8 @@ def format_track(song, track_num):
     for i in song["artists"]:
         if i["name"] == "Andr\u00e9 Benjamin":
             i["name"] = "Andr\u00e9 3000"
-        elif i["name"] in [
-            "King Geedorah", "MF Doom", "Viktor Vaughn", "Zev Love X", "Doom", "DOOM",
-            "Metal Fingers", "KMD", "JJ DOOM", "Danger Doom", "Madvillain",
-            ]:
+        elif i["name"] in ["King Geedorah", "MF Doom", "Viktor Vaughn", "Zev Love X", "Doom", "DOOM", "Metal Fingers",
+            "KMD", "JJ DOOM", "Danger Doom", "Madvillain", ]:
             i["name"] = "MF DOOM"
         elif i["name"] == "Passengers":
             i["name"] = "U2"
@@ -2164,6 +2085,7 @@ def format_track(song, track_num):
         elif i["name"] == "Chris Gaines":
             i["name"] = "Garth Brooks"
     return song
+
 
 def format_podcast(podcast):
     if log("format_podcast"):
@@ -2180,29 +2102,33 @@ def format_podcast(podcast):
     podcast["show"] = format_podcast_show(podcast["show"])
     return podcast
 
+
 def format_podcast_show(show):
     if log("format_podcast_show"):
         return
-    extra_fields = ["available_markets", "copyrights", "external_urls", "href", "html_description", "images", "is_externally_hosted", "languages", "uri"]
+    extra_fields = ["available_markets", "copyrights", "external_urls", "href", "html_description", "images",
+                    "is_externally_hosted", "languages", "uri"]
     for i in extra_fields:
         if i in show.keys():
             del show[i]
     return show
 
+
 def requests_per_thread_func(thread_count, playlist_len, max_request):
     if log("requests_per_thread_func"):
         return
-    total_requests = (playlist_len//max_request)-1
+    total_requests = (playlist_len // max_request) - 1
     if playlist_len % max_request != 0:
         total_requests += 1
     requests_per_thread = []
     for i in range(thread_count):
-        requests_per_thread.append(total_requests//thread_count)
+        requests_per_thread.append(total_requests // thread_count)
     for i in range(total_requests % thread_count):
         requests_per_thread[i] += 1
     return requests_per_thread[::-1]
 
-def get_song_data(sp,thread_num, requests_per_thread, max_request, playlist_len):
+
+def get_song_data(sp, thread_num, requests_per_thread, max_request, playlist_len):
     if log("get_song_data"):
         return
     data_list = []
@@ -2212,34 +2138,32 @@ def get_song_data(sp,thread_num, requests_per_thread, max_request, playlist_len)
         try:
             time.sleep(wait_time)
 
-            offset = (sum(requests_per_thread[:thread_num])+request_count+1)*max_request
-            raw_data = dict(sp.current_user_saved_tracks(
-                limit=max_request, market="US", offset=offset))["items"]
+            offset = (sum(requests_per_thread[:thread_num]) + request_count + 1) * max_request
+            raw_data = dict(sp.current_user_saved_tracks(limit=max_request, market="US", offset=offset))["items"]
             for i in range(len(raw_data)):
                 # if raw_data[i] and 'name' in raw_data[i]:
-                data_list.append(format_track(raw_data[i], playlist_len-(offset+i)-1))
+                data_list.append(format_track(raw_data[i], playlist_len - (offset + i) - 1))
         except Exception as e:
             print(e)
             error_report("get_song_data")
-            wait_time = wait_time*2 + 1
+            wait_time = wait_time * 2 + 1
         request_count += 1
     return data_list
+
 
 def get_all_songs(sp):
     if log("get_all_songs"):
         return
     try:
         max_request = 50
-        raw_data = dict(sp.current_user_saved_tracks(
-            limit=max_request, market="US", offset=0))
+        raw_data = dict(sp.current_user_saved_tracks(limit=max_request, market="US", offset=0))
         playlist_len = int(raw_data["total"])
         raw_data = raw_data["items"]
-        data_list = [format_track(raw_data[i], playlist_len-i-1) for i in range(len(raw_data))]
-        thread_count = 7 # max 10 threads
+        data_list = [format_track(raw_data[i], playlist_len - i - 1) for i in range(len(raw_data))]
+        thread_count = 7  # max 10 threads
         requests_per_thread = requests_per_thread_func(thread_count, playlist_len, max_request)
         with concurrent.futures.ThreadPoolExecutor(max_workers=thread_count) as executor:
-            futures = [
-                executor.submit(get_song_data,sp, thread_num, requests_per_thread, max_request, playlist_len)
+            futures = [executor.submit(get_song_data, sp, thread_num, requests_per_thread, max_request, playlist_len)
                 for thread_num in range(len(requests_per_thread))]
             results = [futures.result() for futures in concurrent.futures.as_completed(futures)]
         for i in results:
@@ -2247,8 +2171,10 @@ def get_all_songs(sp):
         data_list.sort(key=lambda x: x["track_number"], reverse=True)
         with open("text_files/tracks.json", "w") as data_file:
             json.dump({"data": data_list}, data_file, indent=2)
-    except:
+    except Exception as e:
+        print(e)
         error_report("get_all_songs")
+
 
 def get_genres(spotify_client):
     if log("get_genres"):
@@ -2263,12 +2189,13 @@ def get_genres(spotify_client):
             artist_ids.append(artist["id"])
     artist_ids = list(set(artist_ids))
     for i in range(iterations(len(artist_ids))):
-        batch_genres = dict(spotify_client.artists(artist_ids[i*max_request:(i+1)*max_request]))
+        batch_genres = dict(spotify_client.artists(artist_ids[i * max_request:(i + 1) * max_request]))
         for artist in batch_genres["artists"]:
             genre_list.extend(artist["genres"])
     genre_dict = dict(Counter(genre_list))
     with open("text_files/genres.json", "w") as data_file:
         json.dump(genre_dict, data_file, indent=2)
+
 
 def podcasts(sp):
     if log("podcasts"):
@@ -2285,12 +2212,14 @@ def podcasts(sp):
     with open("text_files/podcasts.json", "w") as podcast_file:
         json.dump(podcasts, podcast_file)
 
+
 def read_spotify_data():
     if log("read_spotify_data"):
         return
     with open("text_files/tracks.json") as data_file:
         data = list(json.load(data_file)["data"])
     return data
+
 
 def duration_graph_organization(data, bars_per_graph):
     if log("duration_graph_organization"):
@@ -2312,11 +2241,12 @@ def duration_graph_organization(data, bars_per_graph):
             if list(maxes[j].keys())[0] == maxes_min:
                 maxes[j] = {duration: i["formatted_name"]}
                 break
-    avg_track = round(np.mean(a=durations)/1000)
+    avg_track = round(np.mean(a=durations) / 1000)
     maxes.sort(key=lambda x: list(x.keys())[0], reverse=True)
-    longest = round(int(list(maxes[0].keys())[0])/1000)
-    shortest = round(int(list(shortest.keys())[0])/1000)
+    longest = round(int(list(maxes[0].keys())[0]) / 1000)
+    shortest = round(int(list(shortest.keys())[0]) / 1000)
     return maxes, avg_track, longest, shortest
+
 
 def get_artist_info(data):
     if log("get_artist_info"):
@@ -2329,6 +2259,7 @@ def get_artist_info(data):
             else:
                 artist_dict[artist["name"]] = 1
     return artist_dict, len(artist_dict)
+
 
 def find_popular(artist_dict, artists_per_graph):
     if log("find_popular"):
@@ -2355,6 +2286,7 @@ def find_popular(artist_dict, artists_per_graph):
                 done = True
     return most_popular, uses
 
+
 def get_explicits(data):
     if log("get_explicits"):
         return
@@ -2369,6 +2301,7 @@ def get_explicits(data):
     if not explicits["Unknown"]:
         del explicits["Unknown"]
     return explicits
+
 
 def genre_data_organization(genres_per_graph=20, genre_num_only=False):
     if log("genre_data_organization"):
@@ -2396,6 +2329,7 @@ def genre_data_organization(genres_per_graph=20, genre_num_only=False):
             break
     return most_popular, uses, len(data)
 
+
 def covers(data):
     if log("covers"):
         return
@@ -2403,10 +2337,12 @@ def covers(data):
     copies = list(set([i for i in names if list(names).count(i) > 1]))
     return len(copies)
 
+
 def to_decade(i):
     if log("to_decade"):
         return
-    return int(str(i)[:-1]+"0")
+    return int(str(i)[:-1] + "0")
+
 
 def release_date_data(data, range_only=False):
     if log("release_date_data"):
@@ -2415,7 +2351,7 @@ def release_date_data(data, range_only=False):
     first = min(yrs)
     last = max(yrs)
     if range_only:
-        return last-first
+        return last - first
     yrs = sorted(list(map(to_decade, yrs)))
     popularity = {}
     for i in yrs:
@@ -2424,13 +2360,15 @@ def release_date_data(data, range_only=False):
         else:
             popularity[i] += 1
     popularity = dict(sorted(popularity.items(), key=lambda item: item[0]))
-    return list(popularity.keys()), list(popularity.values()), last-first
+    return list(popularity.keys()), list(popularity.values()), last - first
+
 
 def auto_pct(pct, all_values):
     if log("auto_pct"):
         return
-    absolute = int(pct / 100.*np.sum(all_values))
+    absolute = int(pct / 100. * np.sum(all_values))
     return "{:.1f}%\n({:d})".format(pct, absolute)
+
 
 def get_podcast_data():
     if log("get_podcast_data"):
@@ -2439,6 +2377,7 @@ def get_podcast_data():
         data = json.load(data_file)
     return data
 
+
 def get_podcast_duration(data):
     if log("get_podcast_duration"):
         return
@@ -2446,6 +2385,7 @@ def get_podcast_duration(data):
     for i in data:
         total += i["duration_ms"]
     return total
+
 
 def get_show_frequency(data):
     if log("get_show_frequency"):
@@ -2458,18 +2398,20 @@ def get_show_frequency(data):
         show_dict[i] = shows.count(i)
     return show_dict
 
+
 def get_show_durations(data):
     if log("get_show_durations"):
         return
     show_dict = {}
     for i in data:
         show_name = i["show"]["name"]
-        duration = int(i["duration_ms"]/(60*1000))
+        duration = int(i["duration_ms"] / (60 * 1000))
         if show_name in show_dict.keys():
             show_dict[show_name] = show_dict[show_name] + duration
         else:
             show_dict[show_name] = duration
     return show_dict
+
 
 # end of spotify functions
 
@@ -2483,6 +2425,6 @@ def main_start():
 
 
 if __name__ == "__main__":
-    get_fastest_route_to_work()
+    # get_fastest_route_to_work()
     # main_start()
-    # app.run(host="0.0.0.0", port=port)
+    update_spotify_data()  # app.run(host="0.0.0.0", port=port)
