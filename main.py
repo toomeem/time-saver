@@ -49,7 +49,7 @@ in_school = True
 http_request_header = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36"}
 auth_manager = SpotifyOAuth(client_id=spotify_client_id, client_secret=spotify_client_secret,
-                            redirect_uri="http://www.evantoomey.com/", open_browser=True,
+                            redirect_uri="https://evantoomey.com", open_browser=True,
                             scope=["user-library-read", "playlist-modify-public", "user-read-playback-state",
                                    "user-modify-playback-state",
                                    "user-read-currently-playing", "app-remote-control", "streaming",
@@ -2185,7 +2185,8 @@ def get_all_songs(sp):
         with open("text_files/tracks.json", "w") as data_file:
             json.dump({"data": data_list}, data_file, indent=2)
     except Exception as e:
-        print(e)
+        pprint(e)
+        print("str")
         error_report("get_all_songs")
 
 
